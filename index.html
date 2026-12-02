@@ -519,7 +519,7 @@
             <div class="radio-row"><input type="radio" name="budget-bi" id="bi4"><label for="bi4">$10,000+</label></div>
           </div>
         </div>
-        <button type="button" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
+        <button type="submit" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
       </form>
     </div>
   </section>
@@ -697,7 +697,7 @@
             <div class="radio-row"><input type="radio" name="budget-mw" id="mw4"><label for="mw4">$10,000+</label></div>
           </div>
         </div>
-        <button type="button" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
+        <button type="submit" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
       </form>
     </div>
   </section>
@@ -876,7 +876,7 @@
             <div class="radio-row"><input type="radio" name="budget-cl" id="cl4"><label for="cl4">$9,000+</label></div>
           </div>
         </div>
-        <button type="button" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
+        <button type="submit" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
       </form>
     </div>
   </section>
@@ -1055,7 +1055,7 @@
             <div class="radio-row"><input type="radio" name="budget-cab" id="cab4"><label for="cab4">$25,000+</label></div>
           </div>
         </div>
-        <button type="button" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
+        <button type="submit" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
       </form>
     </div>
   </section>
@@ -1238,7 +1238,7 @@
             <div class="radio-row"><input type="radio" name="budget" id="b6"><label for="b6">$25,000+</label></div>
           </div>
         </div>
-        <button type="button" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
+        <button type="submit" class="primary-btn" style="align-self:flex-start;padding:16px 36px;font-size:14px;font-weight:700;">Request My Estimate</button>
       </form>
 
       <aside style="display:flex;flex-direction:column;gap:28px;">
@@ -1286,6 +1286,99 @@
     });
     document.querySelector('.mockup-scroll').scrollTo(0, 0);
   }
+
+  var ESTIMATE_WORKER_URL = "https://323-renovations-estimate-form.323renovationsllc.workers.dev";
+  var SERVICE_BY_PAGE = {
+    builtins: "Custom Built-Ins",
+    mediawalls: "Media Wall",
+    closets: "Custom Closet",
+    cabinetry: "Custom Cabinetry"
+  };
+
+  function formStatus(form, text, isError) {
+    var status = form.querySelector('.form-status-msg');
+    if (!status) {
+      status = document.createElement('div');
+      status.className = 'form-status-msg';
+      status.style.marginTop = '16px';
+      status.style.fontFamily = "'Work Sans',sans-serif";
+      status.style.fontSize = '14px';
+      form.appendChild(status);
+    }
+    status.textContent = text;
+    status.style.color = isError ? '#b42318' : '#15803d';
+  }
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (form.tagName !== 'FORM') return;
+    var panel = form.closest('.page-panel');
+    if (!panel) return;
+    e.preventDefault();
+
+    var pageId = panel.getAttribute('data-page');
+    var textInputs = form.querySelectorAll('input[type="text"]');
+    var name = textInputs.length > 0 ? textInputs[0].value.trim() : '';
+    var zip = textInputs.length > 1 ? textInputs[1].value.trim() : '';
+    var dimensions = textInputs.length > 2 ? textInputs[2].value.trim() : '';
+    var phoneInput = form.querySelector('input[type="tel"]');
+    var emailInput = form.querySelector('input[type="email"]');
+    var dateInput = form.querySelector('input[type="date"]');
+    var textarea = form.querySelector('textarea');
+    var select = form.querySelector('select');
+
+    var phone = phoneInput ? phoneInput.value.trim() : '';
+    var email = emailInput ? emailInput.value.trim() : '';
+    var service = select ? select.value : (SERVICE_BY_PAGE[pageId] || pageId);
+    var message = textarea ? textarea.value.trim() : '';
+
+    var extras = [];
+    var checkedRadio = form.querySelector('input[type="radio"]:checked');
+    if (checkedRadio) {
+      var radioLabel = form.querySelector('label[for="' + checkedRadio.id + '"]');
+      if (radioLabel) extras.push('Budget: ' + radioLabel.textContent.trim());
+    }
+    if (zip) extras.push('ZIP: ' + zip);
+    if (dimensions) extras.push('Dimensions: ' + dimensions);
+    if (dateInput && dateInput.value) extras.push('Desired completion: ' + dateInput.value);
+    if (extras.length) message = message + (message ? '\n\n' : '') + extras.join('\n');
+
+    if (!name || !phone || !email) {
+      formStatus(form, 'Please fill in your name, phone, and email.', true);
+      return;
+    }
+
+    var btn = form.querySelector('button[type="submit"]');
+    var originalText = btn ? btn.textContent : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+    }
+
+    fetch(ESTIMATE_WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name, phone: phone, email: email, service: service, message: message, page: pageId })
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.ok) {
+          formStatus(form, "Thanks! We'll be in touch within one business day.", false);
+          form.reset();
+        } else {
+          formStatus(form, 'Something went wrong. Please call us at (352) 636-0205 instead.', true);
+        }
+      })
+      .catch(function () {
+        formStatus(form, 'Something went wrong. Please call us at (352) 636-0205 instead.', true);
+      })
+      .finally(function () {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
+  });
 </script>
 
 </body>
