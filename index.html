@@ -1290,7 +1290,10 @@
 </div>
 
 <script>
-  function scPage(id) {
+  var VALID_PAGES = ['home', 'builtins', 'mediawalls', 'closets', 'cabinetry', 'portfolio', 'estimate'];
+
+  function scPage(id, skipHistory) {
+    if (VALID_PAGES.indexOf(id) === -1) id = 'home';
     document.querySelectorAll('.page-panel').forEach(function (el) {
       el.classList.toggle('active', el.getAttribute('data-page') === id);
     });
@@ -1298,7 +1301,22 @@
       el.classList.toggle('active', el.getAttribute('data-tab') === id);
     });
     document.querySelector('.mockup-scroll').scrollTo(0, 0);
+    if (!skipHistory) {
+      var url = id === 'home' ? location.pathname + location.search : '#' + id;
+      history.pushState(null, '', url);
+    }
   }
+
+  window.addEventListener('popstate', function () {
+    scPage(location.hash.replace('#', '') || 'home', true);
+  });
+
+  (function () {
+    var initial = location.hash.replace('#', '');
+    if (initial && VALID_PAGES.indexOf(initial) !== -1) {
+      scPage(initial, true);
+    }
+  })();
 
   var ESTIMATE_WORKER_URL = "https://323-renovations-estimate-form.323renovationsllc.workers.dev";
   var SERVICE_BY_PAGE = {
