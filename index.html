@@ -1221,18 +1221,22 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:20px;margin-bottom:26px;">
           <div style="display:flex;flex-direction:column;">
             <label class="field-label">Photos of Existing Space</label>
-            <div style="border:1.5px dashed var(--line);background:var(--card);padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+            <div class="upload-zone" style="border:1.5px dashed var(--line);background:var(--card);padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;cursor:pointer;">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
               <span style="font-size:13px;color:var(--ink-soft);">Drag photos here or <span style="color:var(--accent);font-weight:600;">browse</span></span>
-              <span style="font-size:11px;color:var(--ink-faint);">JPG or PNG, up to 10 files</span>
+              <span style="font-size:11px;color:var(--ink-faint);">JPG or PNG, up to 10 files, 5MB each</span>
+              <input type="file" accept="image/jpeg,image/png" multiple style="display:none;">
+              <div class="upload-file-list" style="font-size:12px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px;width:100%;"></div>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;">
             <label class="field-label">Inspiration Photo <span style="font-weight:400;color:var(--ink-faint);">(optional)</span></label>
-            <div style="border:1.5px dashed var(--line);background:var(--card);padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;">
+            <div class="upload-zone" style="border:1.5px dashed var(--line);background:var(--card);padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;cursor:pointer;">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.5"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
               <span style="font-size:13px;color:var(--ink-soft);">Drag a photo here or <span style="color:var(--accent);font-weight:600;">browse</span></span>
-              <span style="font-size:11px;color:var(--ink-faint);">A Pinterest or magazine photo works great</span>
+              <span style="font-size:11px;color:var(--ink-faint);">A Pinterest or magazine photo works great, up to 5MB</span>
+              <input type="file" accept="image/jpeg,image/png" style="display:none;">
+              <div class="upload-file-list" style="font-size:12px;color:var(--ink-soft);display:flex;flex-direction:column;gap:4px;width:100%;"></div>
             </div>
           </div>
         </div>
@@ -1304,6 +1308,110 @@
     cabinetry: "Custom Cabinetry"
   };
 
+  var MAX_FILE_SIZE = 5 * 1024 * 1024;
+  var MAX_TOTAL_UPLOAD_SIZE = 20 * 1024 * 1024;
+
+  document.querySelectorAll('.upload-zone').forEach(function (zone) {
+    var input = zone.querySelector('input[type="file"]');
+    var list = zone.querySelector('.upload-file-list');
+    var maxFiles = input.multiple ? 10 : 1;
+
+    function removeAt(fileList, index) {
+      var dt = new DataTransfer();
+      Array.prototype.forEach.call(fileList, function (file, i) {
+        if (i !== index) dt.items.add(file);
+      });
+      return dt.files;
+    }
+
+    function renderList() {
+      list.innerHTML = '';
+      Array.prototype.forEach.call(input.files, function (file, i) {
+        var row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.justifyContent = 'space-between';
+        row.style.gap = '8px';
+        var label = document.createElement('span');
+        label.textContent = file.name + ' (' + (file.size / 1024 / 1024).toFixed(1) + 'MB)';
+        label.style.overflow = 'hidden';
+        label.style.textOverflow = 'ellipsis';
+        label.style.whiteSpace = 'nowrap';
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remove';
+        remove.style.background = 'none';
+        remove.style.border = 'none';
+        remove.style.color = 'var(--accent)';
+        remove.style.fontWeight = '600';
+        remove.style.fontSize = '11px';
+        remove.style.cursor = 'pointer';
+        remove.style.flexShrink = '0';
+        remove.addEventListener('click', function (e) {
+          e.stopPropagation();
+          setFiles(removeAt(input.files, i));
+        });
+        row.appendChild(label);
+        row.appendChild(remove);
+        list.appendChild(row);
+      });
+    }
+
+    function setFiles(fileList) {
+      var dt = new DataTransfer();
+      var accepted = 0;
+      var rejected = [];
+      Array.prototype.forEach.call(fileList, function (file) {
+        if (!/^image\/(jpeg|png)$/.test(file.type)) {
+          rejected.push(file.name + ' (not a JPG/PNG)');
+        } else if (file.size > MAX_FILE_SIZE) {
+          rejected.push(file.name + ' (over 5MB)');
+        } else if (accepted >= maxFiles) {
+          rejected.push(file.name + ' (limit is ' + maxFiles + ' file' + (maxFiles > 1 ? 's' : '') + ')');
+        } else {
+          dt.items.add(file);
+          accepted++;
+        }
+      });
+      input.files = dt.files;
+      renderList();
+      var warn = zone.querySelector('.upload-warn');
+      if (rejected.length) {
+        if (!warn) {
+          warn = document.createElement('div');
+          warn.className = 'upload-warn';
+          warn.style.fontSize = '11px';
+          warn.style.color = '#b42318';
+          warn.style.width = '100%';
+          list.parentNode.insertBefore(warn, list.nextSibling);
+        }
+        warn.textContent = 'Skipped: ' + rejected.join(', ');
+      } else if (warn) {
+        warn.remove();
+      }
+    }
+
+    zone.addEventListener('click', function (e) {
+      if (e.target === input) return;
+      input.click();
+    });
+    input.addEventListener('change', function () {
+      setFiles(input.files);
+    });
+    zone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      zone.style.borderColor = 'var(--accent)';
+    });
+    zone.addEventListener('dragleave', function () {
+      zone.style.borderColor = 'var(--line)';
+    });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      zone.style.borderColor = 'var(--line)';
+      setFiles(e.dataTransfer.files);
+    });
+  });
+
   function formStatus(form, text, isError) {
     var status = form.querySelector('.form-status-msg');
     if (!status) {
@@ -1357,6 +1465,43 @@
       return;
     }
 
+    var fileInputs = form.querySelectorAll('input[type="file"]');
+    var requestOptions;
+
+    if (fileInputs.length > 0) {
+      var totalBytes = 0;
+      fileInputs.forEach(function (fi) {
+        Array.prototype.forEach.call(fi.files, function (f) { totalBytes += f.size; });
+      });
+      if (totalBytes > MAX_TOTAL_UPLOAD_SIZE) {
+        formStatus(form, 'Your photos add up to more than 20MB total. Please remove a few and try again.', true);
+        return;
+      }
+
+      var fd = new FormData();
+      fd.append('name', name);
+      fd.append('phone', phone);
+      fd.append('email', email);
+      fd.append('service', service);
+      fd.append('message', message);
+      fd.append('page', pageId);
+      if (fileInputs[0]) {
+        Array.prototype.forEach.call(fileInputs[0].files, function (file) {
+          fd.append('existing_photos', file, file.name);
+        });
+      }
+      if (fileInputs[1] && fileInputs[1].files[0]) {
+        fd.append('inspiration_photo', fileInputs[1].files[0], fileInputs[1].files[0].name);
+      }
+      requestOptions = { method: 'POST', body: fd };
+    } else {
+      requestOptions = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name, phone: phone, email: email, service: service, message: message, page: pageId })
+      };
+    }
+
     var btn = form.querySelector('button[type="submit"]');
     var originalText = btn ? btn.textContent : '';
     if (btn) {
@@ -1364,18 +1509,20 @@
       btn.textContent = 'Sending...';
     }
 
-    fetch(ESTIMATE_WORKER_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name, phone: phone, email: email, service: service, message: message, page: pageId })
-    })
+    fetch(ESTIMATE_WORKER_URL, requestOptions)
       .then(function (res) { return res.json(); })
       .then(function (data) {
         if (data.ok) {
           formStatus(form, "Thanks! We'll be in touch within one business day.", false);
           form.reset();
+          form.querySelectorAll('.upload-zone').forEach(function (z) {
+            var l = z.querySelector('.upload-file-list');
+            if (l) l.innerHTML = '';
+            var w = z.querySelector('.upload-warn');
+            if (w) w.remove();
+          });
         } else {
-          formStatus(form, 'Something went wrong. Please call us at (352) 636-0205 instead.', true);
+          formStatus(form, data.error || 'Something went wrong. Please call us at (352) 636-0205 instead.', true);
         }
       })
       .catch(function () {
