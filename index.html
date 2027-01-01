@@ -27,6 +27,14 @@
 }
 </script>
 
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-FK4J4XZCVE"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-FK4J4XZCVE');
+</script>
+
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Work+Sans:wght@400;500;600;700&display=swap">
 <style>
   :root {
@@ -1317,7 +1325,17 @@
 
   var VALID_PAGES = ['home', 'builtins', 'mediawalls', 'closets', 'cabinetry', 'portfolio', 'estimate'];
 
-  function scPage(id, skipHistory) {
+  var PAGE_TITLES = {
+    home: "323 Renovations | Custom Built-Ins, Cabinetry & Carpentry | Tampa Bay, FL",
+    builtins: "Custom Built-Ins | 323 Renovations",
+    mediawalls: "Media Walls | 323 Renovations",
+    closets: "Custom Closets | 323 Renovations",
+    cabinetry: "Custom Cabinetry | 323 Renovations",
+    portfolio: "Portfolio | 323 Renovations",
+    estimate: "Request an Estimate | 323 Renovations"
+  };
+
+  function scPage(id, skipHistory, skipAnalytics) {
     if (VALID_PAGES.indexOf(id) === -1) id = 'home';
     document.querySelectorAll('.page-panel').forEach(function (el) {
       el.classList.toggle('active', el.getAttribute('data-page') === id);
@@ -1326,9 +1344,17 @@
       el.classList.toggle('active', el.getAttribute('data-tab') === id);
     });
     document.querySelector('.mockup-scroll').scrollTo(0, 0);
+    document.title = PAGE_TITLES[id] || PAGE_TITLES.home;
     if (!skipHistory) {
       var url = id === 'home' ? location.pathname + location.search : '#' + id;
       history.pushState(null, '', url);
+    }
+    if (!skipAnalytics && typeof gtag === 'function') {
+      gtag('event', 'page_view', {
+        page_title: document.title,
+        page_location: location.href,
+        page_path: id === 'home' ? location.pathname : '#' + id
+      });
     }
   }
 
@@ -1339,7 +1365,7 @@
   (function () {
     var initial = location.hash.replace('#', '');
     if (initial && VALID_PAGES.indexOf(initial) !== -1) {
-      scPage(initial, true);
+      scPage(initial, true, true);
     }
   })();
 
